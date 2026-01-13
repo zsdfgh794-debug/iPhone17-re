@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>苹果手机购买统计</title>
+
+<style>
+body{
+  font-family: system-ui;
+  background:#f5f5f7;
+}
+.app{
+  max-width:540px;
+  margin:auto;
+  background:#fff;
+  padding:16px;
+  border-radius:16px;
+}
+.item{
+  display:flex;
+  align-items:center;
+  margin-bottom:6px;
+}
+.item span{
+  flex:1;
+  font-size:14px;
+}
+.qty{
+  width:60px;
+  padding:4px;
+  color:red;
+  font-weight:bold;
+}
+.pm-btn{
+  width:26px;
+  height:26px;
+  margin-left:4px;
+  border:none;
+  border-radius:6px;
+  background:#e5e5ea;
+  font-size:16px;
+}
+button.main{
+  width:100%;
+  margin-top:8px;
+  padding:10px;
+  border:none;
+  border-radius:12px;
+  background:#007aff;
+  color:white;
+  font-size:16px;
+}
+button.danger{background:#ff3b30;}
+pre{
+  background:#f0f0f0;
+  padding:10px;
+  border-radius:12px;
+  font-size:13px;
+  white-space:pre-wrap;
+}
+table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:13px;
+}
+th,td{
+  border-bottom:1px solid #ddd;
+  padding:6px;
+  text-align:center;
+}
+.action{color:#007aff;cursor:pointer;}
+.delete{color:#ff3b30;margin-left:6px;}
+.red{color:red;font-weight:bold;}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+<h2>📱 苹果手机购买统计</h2>
+
+<div id="list"></div>
+
+<input id="remark" placeholder="备注（客户 / 批次等）"
+ style="width:100%;padding:8px;margin:8px 0;">
+
+<button class="main" onclick="save()">统计并保存</button>
+<button class="main" onclick="copyResult()">复制统计结果</button>
+<button class="main danger" onclick="clearAll()">清空历史</button>
+
+<h3>📄 本次统计</h3>
+<pre id="result"></pre>
+
+<h3>🕒 历史记录</h3>
+<table>
+<thead>
+<tr>
+  <th>时间</th>
+  <th>备注</th>
+  <th>总计</th>
+  <th>操作</th>
+</tr>
+</thead>
+<tbody id="history"></tbody>
+</table>
+
+</div>
+
+<script>
+/* ===== 型号配置（格式不动） ===== */
+const items = [
+["Max 256 silver","Max"],["Max256blue","Max"],["Max256orange","Max"],
+["Max 512 silver","Max"],["Max 512 blue","Max"],["Max 512 orange","Max"],
+["Max 1TB silver","Max"],["Max 1TB orange","Max"],["Max 1TB blue","Max"],
+["Pro 256 silver","Pro"],["Pro256blue","Pro"],["Pro256orange","Pro"],
+["Pro 512 silver","Pro"],["Pro 512 orange","Pro"],["Pro 512 blue","Pro"],
+["17 256white","17"],["17 256black","17"],["17 256 blue","17"],
+["17 256 lavender","17"],["17 256 sage","17"]
+];
+
+const listEl   = document.getElementById("list");
+const historyEl= document.getElementById("history");
+const resultEl = document.getElementById("result");
+const remarkEl = document.getElementById("remark");
+
+let history = JSON.parse(localStorage.getItem("appleHistory") || "[]");
+
+/* ===== 渲染输入列表 ===== */
+function renderList(data = {}){
+  let html="";
+  items.forEach(([label])=>{
+    const v = data[label] ?? "";
+    html += `
+<div class="item">
+  <span>${label} ×</span>
+  <input class="qty" data-l="${label}" value="${v}">
+  <button class="pm-btn" onclick="change('${label}',1)">＋</button>
+  <button class="pm-btn" onclick="change('${label}',-1)">－</button>
+</div>`;
+  });
+  listEl.innerHTML = html;
+}
+
+function change(label,n){
+  const el = document.querySelector(`.qty[data-l="${label}"]`);
+  el.value = (Number(el.value) || 0) + n;
+}
+
+/* ===== 保存 ===== */
+function save(){
+  let sum={Max:0,Pro:0,"17":0};
+  let total=0;
+  let text="";
+  let data={};
+
+  items.forEach(([label,group])=>{
+    const v = Number(
+      document.querySelector(`.qty[data-l="${label}"]`).value || 0
+    );
+    data[label]=v;
+    sum[group]+=v;
+    total+=v;
+    text += `${label} ×${v || ""}\n`;
+  });
+
+  text +=
+`———
+Max 合计：${sum.Max}
+Pro 合计：${sum.Pro}
+17 合计：${sum["17"]}
+总计：${total}`;
+
+  history.unshift({
+    time:new Date().toLocaleString(),
+    remark:remarkEl.value||"-",
+    total,
+    text,
+    data
+  });
+
+  localStorage.setItem("appleHistory",JSON.stringify(history));
+  resultEl.innerText=text;
+  remarkEl.value="";
+  renderHistory();
+}
+
+/* ===== 复制 ===== */
+function copyResult(){
+  if(!resultEl.innerText) return alert("没有结果");
+  navigator.clipboard.writeText(resultEl.innerText)
+    .then(()=>alert("已复制"));
+}
+
+/* ===== 历史 ===== */
+function renderHistory(){
+  historyEl.innerHTML="";
+  history.forEach((r,i)=>{
+    historyEl.innerHTML+=`
+<tr>
+<td>${r.time}</td>
+<td>${r.remark}</td>
+<td class="red">${r.total}</td>
+<td>
+<span class="action" onclick="load(${i})">载入</span>
+<span class="action delete" onclick="del(${i})">删除</span>
+</td>
+</tr>`;
+  });
+}
+
+function load(i){
+  renderList(history[i].data);
+  resultEl.innerText = history[i].text;
+}
+
+function del(i){
+  if(confirm("确定删除？")){
+    history.splice(i,1);
+    localStorage.setItem("appleHistory",JSON.stringify(history));
+    renderHistory();
+    resultEl.innerText="";
+  }
+}
+
+function clearAll(){
+  if(confirm("确定清空全部历史？")){
+    history=[];
+    localStorage.removeItem("appleHistory");
+    renderHistory();
+    resultEl.innerText="";
+    renderList();
+  }
+}
+
+/* ===== 初始化 ===== */
+renderList();
+renderHistory();
+</script>
+</body>
+</html>
